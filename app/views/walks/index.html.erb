@@ -12,13 +12,27 @@
   <% end %>
 </div>
 
-<% if @walks.empty? %>
+<% if @walks.empty? && @page == 1 %>
   <p>Aucune balade pour l'instant. Ajoute la première !</p>
 <% end %>
 
-<% @walks.group_by { |walk| walk.started_at.to_date.beginning_of_month }.each do |month, walks| %>
-  <h2 class="section-title"><%= walk_month(month) %></h2>
-  <% walks.each do |walk| %>
-    <%= render "walks/walk_card", walk: walk %>
+<%# "Voir plus" asks for the next page; Turbo keeps only this frame from the answer and puts it in place
+    of the button, under the walks already shown. %>
+<%= turbo_frame_tag "walks_page_#{@page}" do %>
+  <% @walks.group_by { |walk| walk.started_at.to_date.beginning_of_month }.each do |month, walks| %>
+    <% unless month == @previous_month %>
+      <h2 class="section-title"><%= walk_month(month) %></h2>
+    <% end %>
+    <% walks.each do |walk| %>
+      <%= render "walks/walk_card", walk: walk %>
+    <% end %>
+  <% end %>
+
+  <% if @more_walks %>
+    <%= turbo_frame_tag "walks_page_#{@page + 1}" do %>
+      <div class="text-center mt-3">
+        <%= link_to "Voir plus", walks_path(page: @page + 1), class: "small-action" %>
+      </div>
+    <% end %>
   <% end %>
 <% end %>

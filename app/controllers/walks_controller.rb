@@ -2,8 +2,22 @@ class WalksController < ApplicationController
   before_action :require_dog
   before_action :set_walk, only: %i[show edit update destroy]
 
+  WALKS_PER_PAGE = 20
+  MAX_PAGE = 10_000 # a huge ?page= would make the database offset overflow
+
+  # 20 walks at a time; "Voir plus" loads the next 20 below them (Turbo Frame).
+  # The GPS points are not loaded: the small maps use the saved preview_track.
   def index
-    @walks = current_dog.walks.most_recent_first.includes(:activities, :track_points)
+    @page = params[:page].to_i.clamp(1, MAX_PAGE) # "abc" and "0" give the first page
+    walks = current_dog.walks.most_recent_first.includes(:activities)
+                       .offset((@page - 1) * WALKS_PER_PAGE).limit(WALKS_PER_PAGE + 1).to_a
+    @more_walks = walks.size > WALKS_PER_PAGE
+    @walks = Walk.preload_points_without_preview(walks.first(WALKS_PER_PAGE))
+    # When "Voir plus" continues the month where the previous page ended, its title is not shown again.
+    if @page > 1 && turbo_frame_request?
+      previous_start = current_dog.walks.most_recent_first.offset((@page - 1) * WALKS_PER_PAGE - 1).pick(:started_at)
+      @previous_month = previous_start&.to_date&.beginning_of_month
+    end
   end
 
   def show

@@ -16,6 +16,60 @@ class WalksControllerTest < ActionDispatch::IntegrationTest
     assert_select "main.with-navbar-bottom:not(.py-3):not(.pb-3)"
   end
 
+  test "the list doesn't load the GPS points of walks whose small track is saved" do
+    walks(:evening).refresh_preview_track!
+    assert_empty track_points_queries { get walks_path }
+    assert_select "img[src^='https://api.mapbox.com/']", 1
+  end
+
+  test "the list loads in one query the points of GPS walks saved before the small track existed" do
+    assert_nil walks(:evening).preview_track
+    assert_equal 1, track_points_queries { get walks_path }.size
+    assert_select "img[src^='https://api.mapbox.com/']", 1
+  end
+
+  test "shows 20 walks at a time, with a button for the next ones" do
+    25.times { |i| add_walk(Time.zone.parse("2026-12-20 18:00") - i.days) } # + 2 walks in the fixtures
+    get walks_path
+    assert_select "a.walk-card", 20
+    assert_select "turbo-frame#walks_page_1 turbo-frame#walks_page_2 a.small-action[href=?]", walks_path(page: 2), text: "Voir plus"
+    assert_select "a.walk-card[data-turbo-frame='_top']", 20 # a walk opens as a whole page
+
+    get walks_path(page: 2)
+    assert_select "turbo-frame#walks_page_2 a.walk-card", 7
+    assert_select "a", text: "Voir plus", count: 0
+  end
+
+  test "pages never skip nor repeat a walk, even walks starting at the same minute" do
+    created = Array.new(25) { add_walk(Time.zone.parse("2026-12-01 18:00")).id }
+    ids = [ 1, 2 ].flat_map do |page|
+      get walks_path(page: page)
+      css_select("a.walk-card").map { |link| link["href"][%r{/walks/(\d+)}, 1].to_i }
+    end
+    assert_equal created.reverse + [ walks(:evening).id, walks(:morning).id ], ids
+  end
+
+  test "an invalid page shows the first one" do
+    [ "0", "-3", "abc", "" ].each do |page|
+      get walks_path(page: page)
+      assert_response :success
+      assert_select "a.walk-card", 2
+    end
+    get walks_path(page: "99999999999999999999")
+    assert_response :success
+    assert_select "a.walk-card", 0
+  end
+
+  test "Voir plus doesn't repeat the title of the month continued from the previous page" do
+    21.times { |i| add_walk(Time.zone.parse("2026-12-21 18:00") - i.days) } # page 2: Dec 1st, then October
+    get walks_path(page: 2), headers: { "Turbo-Frame" => "walks_page_2" }
+    assert_select "turbo-frame#walks_page_2 a.walk-card", 3
+    assert_equal [ "Octobre 2026" ], css_select("h2.section-title").map { |title| title.text.strip }
+
+    get walks_path(page: 2) # the same page opened on its own (without JavaScript): every title
+    assert_equal [ "Décembre 2026", "Octobre 2026" ], css_select("h2.section-title").map { |title| title.text.strip }
+  end
+
   test "shows a walk with its GPS track on the map" do
     get walk_path(walks(:evening))
     assert_response :success
@@ -145,5 +199,20 @@ class WalksControllerTest < ActionDispatch::IntegrationTest
     walks(:evening).update!(weather_code: 0, temperature_celsius: 20, precipitation_mm: 0, wind_kmh: 5)
     assert_no_enqueued_jobs(only: WalkWeatherJob) { get walk_path(walks(:evening)) }
     assert_select ".activity-summary", /☀️ Ensoleillé · 20 °C/
+  end
+
+  private
+
+  # A walk entered by hand for my dog.
+  def add_walk(started_at)
+    dogs(:rex).walks.create!(started_at: started_at, duration_seconds: 1800)
+  end
+
+  # The SQL queries reading the GPS points while the block runs.
+  def track_points_queries(&block)
+    queries = []
+    callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?("track_points") }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record", &block)
+    queries
   end
 end
