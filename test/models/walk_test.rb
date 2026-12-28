@@ -35,23 +35,6 @@ class WalkTest < ActiveSupport::TestCase
     assert_equal 0, Walk.new(distance_km: "").distance_meters
   end
 
-  test "measures the distance along GPS points" do
-    points = [ { latitude: 48.4206, longitude: 1.5012, recorded_at: "2026-10-01T08:00:00Z" },
-               { latitude: 48.4296, longitude: 1.5012, recorded_at: "2026-10-01T08:10:00Z" },
-               { latitude: 48.4206, longitude: 1.5012, recorded_at: "2026-10-01T08:20:00Z" } ]
-    assert_in_delta 2002, Walk.distance_along(points), 2
-  end
-
-  # Walking 111 m north in 1 min 40 s, one point every 5 s, each one 7 m left or right of the path.
-  test "does not count the GPS zigzag as walked distance" do
-    start = Time.zone.parse("2026-10-01 08:00")
-    points = (0..20).map do |i|
-      { latitude: 48.42 + i * 0.00005, longitude: 1.5 + (i.even? ? 0.0001 : -0.0001), recorded_at: start + (i * 5).seconds }
-    end
-    assert_operator Walk.distance_along(points), :<, 125
-    assert_operator points.each_cons(2).sum { |from, to| Walk.distance_between(from, to) }, :>, 300
-  end
-
   test "groups dogs met at the same place into one map marker" do
     walk = walks(:morning)
     [ [ 48.42060, "08:31" ], [ 48.42061, "08:32" ], [ 48.42062, "08:33" ], [ 48.42240, "08:40" ] ].each do |lat, time|
@@ -97,8 +80,8 @@ class WalkTest < ActiveSupport::TestCase
     end
     walk = Walk.create_from_track!(dog: dogs(:rex), started_at: points.first[:recorded_at],
                                    ended_at: points.last[:recorded_at], points: points)
-    assert_equal Walk.simplified_track(points), walk.reload.preview_track
-    assert_operator walk.preview_track.size, :<=, Walk::PREVIEW_MAX_POINTS + 1
+    assert_equal GpsTrack.simplified_track(points), walk.reload.preview_track
+    assert_operator walk.preview_track.size, :<=, GpsTrack::PREVIEW_MAX_POINTS + 1
     assert_equal walk.simplified_track.map { |lng, lat| [ lng.round(5), lat.round(5) ] },
                  walk.preview_track.map { |lng, lat| [ lng.round(5), lat.round(5) ] }
   end
@@ -113,7 +96,7 @@ class WalkTest < ActiveSupport::TestCase
     walk.refresh_preview_track!
     walk.trim_end!(walk.started_at + 2.minutes)
     walk.reload
-    assert_equal Walk.simplified_track(walk.track_points.to_a), walk.preview_track
+    assert_equal GpsTrack.simplified_track(walk.track_points.to_a), walk.preview_track
     assert_equal 3, walk.preview_track.size
   end
 
@@ -138,9 +121,9 @@ class WalkTest < ActiveSupport::TestCase
                                    ended_at: points.last[:recorded_at], points: points)
     walk.reload
     saved_points = walk.track_points.in_order.to_a
-    assert_equal Walk.simplified_track(saved_points, max_points: Walk::MAP_MAX_POINTS), walk.map_track
+    assert_equal GpsTrack.simplified_track(saved_points, max_points: GpsTrack::MAP_MAX_POINTS), walk.map_track
     assert_equal PathFrequency.squares_of(saved_points), walk.map_squares
-    assert_operator walk.map_track.size, :<=, Walk::MAP_MAX_POINTS + 1
+    assert_operator walk.map_track.size, :<=, GpsTrack::MAP_MAX_POINTS + 1
   end
 
   test "a GPS walk without points gets an empty global map track" do
@@ -156,7 +139,7 @@ class WalkTest < ActiveSupport::TestCase
     walk.reload
     remaining = walk.track_points.in_order.to_a
     assert_equal 3, remaining.size
-    assert_equal Walk.simplified_track(remaining, max_points: Walk::MAP_MAX_POINTS), walk.map_track
+    assert_equal GpsTrack.simplified_track(remaining, max_points: GpsTrack::MAP_MAX_POINTS), walk.map_track
     assert_equal PathFrequency.squares_of(remaining), walk.map_squares
     assert_not_equal before, [ walk.map_track, walk.map_squares ] # no stale track after the cut
   end
@@ -177,7 +160,7 @@ class WalkTest < ActiveSupport::TestCase
   test "the global map track and squares: saved, or computed from the points for walks not filled yet" do
     walk = walks(:evening) # map_track and map_squares still empty
     assert_nil walk.map_track
-    assert_equal walk.simplified_track(max_points: Walk::MAP_MAX_POINTS), walk.global_map_track
+    assert_equal walk.simplified_track(max_points: GpsTrack::MAP_MAX_POINTS), walk.global_map_track
     assert_equal PathFrequency.squares_of(walk.track_points), walk.global_map_squares
 
     saved = Walk.new(tracked: true, map_track: [ [ 1.5, 48.42 ], [ 1.6, 48.43 ] ], map_squares: [ [ 1, 2 ] ])
@@ -247,15 +230,5 @@ class WalkTest < ActiveSupport::TestCase
     # Smoothed: the ends are the average with their neighbours, ~10 m inside.
     assert_in_delta 48.42, track.first.last, 0.0002
     assert_in_delta 48.42 + 999 * 0.0001, track.last.last, 0.0002
-  end
-
-  test "smooths the GPS zigzag on the map but keeps every point" do
-    start = Time.zone.parse("2026-10-01 08:00")
-    points = (0..20).map do |i|
-      { latitude: 48.42 + i * 0.00005, longitude: 1.5 + (i.even? ? 0.0001 : -0.0001), recorded_at: start + (i * 5).seconds }
-    end
-    positions = Walk.smoothed_positions(points)
-    assert_equal 21, positions.size
-    positions[2..-3].each { |position| assert_in_delta 1.5, position[:longitude], 0.00003 } # 2 m instead of 7 m
   end
 end
