@@ -26,7 +26,7 @@ Une app Android (Capacitor, dans `mobile/`) emballe le site pour suivre le GPS e
 
 ## Lancer en local
 
-Prérequis : Ruby 3.4.11, PostgreSQL et Node.
+Prérequis : Ruby 3.4.13, PostgreSQL et Node.
 
 1. Démarrer PostgreSQL (sous WSL/Ubuntu) :
    ```bash

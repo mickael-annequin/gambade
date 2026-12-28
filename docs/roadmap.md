@@ -4,7 +4,7 @@ On coche chaque étape (`- [x]`) quand elle est terminée et testée.
 Le détail des fonctionnalités est dans [brainstorming.md](brainstorming.md).
 
 ## Phase 0 — Préparer l'environnement
-- [x] **Installer les outils** : WSL2 + Ubuntu 24.04, Git + clé SSH GitHub, rbenv + Ruby 3.4.11, Rails 8.1.4, PostgreSQL 16, nvm + Node 24 LTS, extension WSL de VS Code.
+- [x] **Installer les outils** : WSL2 + Ubuntu 24.04, Git + clé SSH GitHub, rbenv + Ruby 3.4.13, Rails 8.1.4, PostgreSQL 16, nvm + Node 24 LTS, extension WSL de VS Code.
   - Installation faite avant le bootcamp. Le jour 1, ajuster si besoin selon les consignes du Wagon (ils utiliseront Cursor, qui fonctionne de la même façon avec WSL).
   - *Test :* `ruby -v`, `rails -v`, `git --version`, `psql --version` et `node -v` répondent dans le terminal Ubuntu.
 
