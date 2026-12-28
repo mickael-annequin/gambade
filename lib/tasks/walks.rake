@@ -19,4 +19,22 @@ namespace :walks do
     puts "Total : #{km.call(before_total)} → #{km.call(after_total)}"
     puts apply ? "Distances enregistrées." : "Rien n'a été modifié (ajouter APPLY=1 pour enregistrer)."
   end
+
+  # Only shows what it would do. To save: APPLY=1 bin/rails walks:fill_preview_tracks
+  # Only fills the empty preview_track column of GPS walks (not the GPS points, the distance, nor updated_at):
+  # running it again does nothing more.
+  desc "Save the small track of the walk cards for the GPS walks that don't have it yet"
+  task fill_preview_tracks: :environment do
+    apply = ENV["APPLY"] == "1"
+    walks = Walk.where(tracked: true, preview_track: nil).order(:started_at)
+
+    walks.each do |walk|
+      points = walk.track_points.count
+      puts "#{walk.started_at.strftime('%d/%m/%Y %Hh%M')}  #{points} points GPS"
+      walk.refresh_preview_track! if apply
+    end
+
+    puts "#{walks.size} balade(s) sans tracé de miniature."
+    puts apply ? "Tracés enregistrés." : "Rien n'a été modifié (ajouter APPLY=1 pour enregistrer)."
+  end
 end
