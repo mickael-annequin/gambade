@@ -1,5 +1,5 @@
-# A photo taken during a walk, imported afterwards from the phone gallery.
-# Its position on the track is found from the time it was taken (see step 2).
+# A photo of a walk. Walk photos were removed from the app: none can be added or seen any more.
+# The model and the table stay so that the photos already saved are kept (and deleted with their walk).
 class WalkPhoto < ApplicationRecord
   belongs_to :walk
   has_one_attached :image
