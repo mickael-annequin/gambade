@@ -1,0 +1,14 @@
+<div class="walk-actions">
+  <%= link_to edit_walk_path(walk), class: "walk-action" do %>
+    <span class="walk-action-icon">✏️</span> <span class="walk-action-label">Modifier</span>
+  <% end %>
+  <% if walk.tracked? %>
+    <%= link_to edit_walk_trim_path(walk), class: "walk-action" do %>
+      <span class="walk-action-icon">✂️</span> <span class="walk-action-label">Couper la fin</span>
+    <% end %>
+  <% end %>
+  <%= button_to walk_path(walk), method: :delete, class: "walk-action walk-action-danger",
+                form: { data: { turbo_confirm: "Supprimer cette balade ?" } } do %>
+    <span class="walk-action-icon">🗑️</span> <span class="walk-action-label">Supprimer</span>
+  <% end %>
+</div>

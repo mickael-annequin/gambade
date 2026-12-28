@@ -1,0 +1,18 @@
+<div class="stat-cards">
+  <div class="stat-card">
+    <div class="stat-card-number"><%= walk_duration(walk.duration_seconds) %></div>
+    <div class="stat-card-label">durée</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-card-number"><%= walk_km(walk.distance_meters) %></div>
+    <div class="stat-card-label">km</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-card-number"><%= walk.dogs_met_count %></div>
+    <div class="stat-card-label"><%= walk.dogs_met_count > 1 ? "chiens" : "chien" %></div>
+  </div>
+</div>
+
+<% [ walk_weather(walk), walk_play_summary(walk), walk_swim_summary(walk) ].compact.each do |summary| %>
+  <p class="activity-summary"><%= summary %></p>
+<% end %>
