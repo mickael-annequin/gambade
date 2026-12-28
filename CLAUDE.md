@@ -5,7 +5,7 @@ Application « compagnon de balade » pour mon chien. Pendant une balade, l'app 
 - le trajet GPS (affiché sur une carte),
 - la distance (km) et la durée,
 - le nombre de chiens rencontrés,
-- des photos géolocalisées liées à la balade.
+- (les photos de balade ont été retirées : seule la photo du chien reste, sur sa fiche.)
 Elle garde aussi un historique et des statistiques des balades.
 
 - **Utilisateur** : moi seul, avec un seul compte (pas d'inscription publique : le compte est créé par `db/seeds.rb`).
@@ -40,17 +40,17 @@ Elle garde aussi un historique et des statistiques des balades.
 | JavaScript | Stimulus (+ Turbo) | Standard Rails / Wagon |
 | Connexion | Devise | Enseigné au Wagon |
 | Carte | Mapbox GL JS (offre gratuite) | Enseigné au Wagon |
-| Photos | Active Storage + Cloudinary (offre gratuite) | Enseigné au Wagon |
+| Photo du chien | Active Storage + Cloudinary (offre gratuite) | Enseigné au Wagon |
 | App mobile (V2) | Capacitor + Android Studio | GPS en arrière-plan en JS |
 | Hébergement | Render (appli) + Neon (base PostgreSQL), offres gratuites | Heroku n'a plus d'offre gratuite |
 
-Environnement de dev : Windows + VS Code (extension WSL), avec **WSL2 « Ubuntu » (Ubuntu 26.04)** (utilisateur `mika`). Installé : Ruby 3.4.13 (rbenv), Rails 8.1.4.1, PostgreSQL 18, Node 20.17 (nvm), foreman (pour `bin/dev`). libvips n'est pas installé : l'appli démarre sans (les photos sont traitées par Cloudinary). Projet dans `~/code/mickael-annequin/gambade`. Les commandes Rails se lancent dans le terminal Ubuntu.
+Environnement de dev : Windows + VS Code (extension WSL), avec **WSL2 « Ubuntu » (Ubuntu 26.04)** (utilisateur `mika`). Installé : Ruby 3.4.13 (rbenv), Rails 8.1.4.1, PostgreSQL 18, Node 20.17 (nvm), foreman (pour `bin/dev`). libvips n'est pas installé : l'appli démarre sans (la photo du chien est traitée par Cloudinary). Projet dans `~/code/mickael-annequin/gambade`. Les commandes Rails se lancent dans le terminal Ubuntu.
 
 ## Structure des dossiers (Rails standard)
 ```
 gambade/
 ├── app/
-│   ├── models/                  # Les données (balades, points GPS, photos…)
+│   ├── models/                  # Les données (balades, points GPS, chien…)
 │   ├── controllers/             # La logique des pages
 │   ├── views/                   # Les pages HTML (ERB)
 │   │   └── pwa/                 # Manifest et service worker de la PWA

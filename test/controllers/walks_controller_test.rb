@@ -171,6 +171,22 @@ class WalksControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to walks_path
   end
 
+  test "a walk that still has a photo opens without it, and can be deleted" do
+    walk = walks(:evening)
+    walk.photos.create!(image: { io: file_fixture("dog.png").open, filename: "dog.png" })
+    get walk_path(walk)
+    assert_response :success
+    assert_select "#photos", 0
+    assert_select "dialog.photo-viewer", 0
+    assert_select "#confirm-dialog", 1 # the confirmation of the delete button stays
+    assert_no_match "res.cloudinary.com", response.body
+
+    assert_difference -> { WalkPhoto.count } => -1, -> { Walk.count } => -1 do
+      delete walk_path(walk)
+    end
+    assert_redirected_to walks_path
+  end
+
   test "cannot open the walk of another account" do
     get walk_path(walks(:strangers_walk))
     assert_response :not_found

@@ -52,7 +52,7 @@ Le détail des fonctionnalités est dans [brainstorming.md](brainstorming.md).
 - [x] Détails d'une rencontre **pendant** la balade : après « +1 chien », un petit encart facultatif (nom, 😊 😐 😠) qui se referme tout seul si on l'ignore — pour ne pas oublier qui était qui quand on croise plusieurs chiens
 - [x] Notes de balade : humeur à choix multiples (⚡ Plein d'énergie, 😊 Joyeux, 😌 Calme, 😴 Fatigué, 👍 Obéissant, 😤 Chiant) et commentaire libre
 - [x] Carnet d'amis : table `friends`, lien rencontre → ami, classement des amis les plus croisés (dans « Mon chien »)
-- [x] Photos de balade : import depuis la galerie (plusieurs à la fois), placées sur le trajet grâce à l'heure de prise de vue (EXIF, lue avec exifr), miniatures rondes sur la carte, visionneuse plein écran (flèches, glissé, suppression)
+- [x] ~~Photos de balade : import depuis la galerie (plusieurs à la fois), placées sur le trajet grâce à l'heure de prise de vue (EXIF, lue avec exifr), miniatures rondes sur la carte, visionneuse plein écran (flèches, glissé, suppression)~~ — **retirées** (je ne m'en servais pas). Les photos déjà ajoutées restent dans la base et sur Cloudinary, mais ne sont plus visibles ; Cloudinary sert maintenant à la photo du chien.
 - [x] Statistiques par semaine/mois avec graphiques (Chart.js) : km, temps et chiens sur les 12 dernières semaines ou les 12 derniers mois, tableau des chiffres
 - [x] Carte globale de tous les trajets (colorés selon le nombre de passages : vert 1 → brun 11+, avec légende), trajet cliquable vers sa balade ; flèches de sens sur la carte d'une balade
 - [ ] Carte de chaleur (*heatmap*) sur la carte globale, pour voir les chemins les plus fréquentés — à faire vers **20–30 balades GPS** (avant, trop peu de données pour qu'elle soit parlante)

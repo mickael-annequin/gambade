@@ -230,14 +230,13 @@ class WalkTest < ActiveSupport::TestCase
     assert_nil walk_with_track(0, 3, 6, 9).arrival_zone
   end
 
-  test "finds where we were at a given time, to place a photo" do
-    walk = walks(:evening) # 18h05 → 18h40, points at 18h05 and 18h25
-    at = ->(time) { walk.position_at(Time.zone.parse("2026-10-01 #{time}"))&.fetch(:latitude) }
-    assert_equal 48.4206, at.call("18:10")  # last point before: the start
-    assert_equal 48.4211, at.call("18:30")  # standing still since 18h25: no new point, still there
-    assert_equal 48.4206, at.call("18:04:30") # just before the first point: the start
-    assert_nil at.call("19:30") # after the walk
-    assert_nil walk.position_at(nil) # photo without a time
+  test "deleting a walk that still has a photo works and deletes the photo too" do
+    walk = walks(:evening)
+    photo = walk.photos.create!(image: { io: file_fixture("dog.png").open, filename: "dog.png" })
+    assert_difference -> { WalkPhoto.count } => -1, -> { Walk.count } => -1 do
+      walk.destroy!
+    end
+    assert_not WalkPhoto.exists?(photo.id)
   end
 
   test "simplifies a long track but keeps its start and end" do

@@ -14,8 +14,7 @@ export default class extends Controller {
     zoom: { type: Number, default: 13 },
     track: { type: Array, default: [] }, // [[longitude, latitude], ...]
     encounters: { type: Array, default: [] }, // [{ label: "1–3", times: ["18h12", …], coordinates: [lng, lat] }, ...]
-    activities: { type: Array, default: [] }, // [{ icon: "🎾", times: "18h10–18h22", coordinates: [lng, lat] }, ...]
-    photos: { type: Array, default: [] } // [{ id: 12, thumbnail: url, coordinates: [lng, lat] }, ...]
+    activities: { type: Array, default: [] } // [{ icon: "🎾", times: "18h10–18h22", coordinates: [lng, lat] }, ...]
   }
 
   connect() {
@@ -76,19 +75,6 @@ export default class extends Controller {
     new mapboxgl.Marker({ element }).setLngLat(coordinates).setPopup(popup).addTo(this.map)
   }
 
-  // A round thumbnail of the photo where it was taken; tapping it opens the photo viewer ("map:photo" event).
-  #addPhotoMarker({ id, thumbnail, coordinates }) {
-    const element = document.createElement("img")
-    element.src = thumbnail
-    element.alt = "Photo"
-    Object.assign(element.style, {
-      width: "40px", height: "40px", borderRadius: "50%", objectFit: "cover",
-      border: "2px solid white", boxShadow: "0 1px 4px rgba(0, 0, 0, 0.35)", cursor: "pointer"
-    })
-    element.addEventListener("click", () => this.dispatch("photo", { detail: { id } }))
-    new mapboxgl.Marker({ element }).setLngLat(coordinates).addTo(this.map)
-  }
-
   // Small ochre arrows repeated along the track, pointing the way we walked (which way round the loop).
   // Mapbox turns each one in the direction of the line; the arrow is drawn pointing right.
   #showDirectionArrows() {
@@ -139,14 +125,13 @@ export default class extends Controller {
     new mapboxgl.Marker({ color: END_COLOR }).setLngLat(this.trackValue.at(-1)).addTo(this.map)
     this.encountersValue.forEach((encounter) => this.#addEncounterMarker(encounter))
     this.activitiesValue.forEach((activity) => this.#addActivityMarker(activity))
-    this.photosValue.forEach((photo) => this.#addPhotoMarker(photo))
 
-    // Zoom so that the whole walk, every dog met, every play/swim phase and every photo fit in the map
+    // Zoom so that the whole walk, every dog met and every play/swim phase fit in the map
     // (or only the part asked by focus(), if it was asked before the map was ready).
     this.trackShown = true
     this.#fit(this.focusCoordinates || [
       ...this.trackValue,
-      ...[ ...this.encountersValue, ...this.activitiesValue, ...this.photosValue ].map(({ coordinates }) => coordinates)
+      ...[ ...this.encountersValue, ...this.activitiesValue ].map(({ coordinates }) => coordinates)
     ])
   }
 
