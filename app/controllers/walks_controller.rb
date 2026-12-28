@@ -1,6 +1,6 @@
 class WalksController < ApplicationController
   before_action :require_dog
-  before_action :set_walk, only: %i[show edit update destroy]
+  before_action :set_walk, only: %i[edit update destroy]
 
   WALKS_PER_PAGE = 20
   MAX_PAGE = 10_000 # a huge ?page= would make the database offset overflow
@@ -21,6 +21,11 @@ class WalksController < ApplicationController
   end
 
   def show
+    # Activities and encounters (with their friend) are read once, for the lists and the map markers.
+    @walk = current_dog.walks.includes(:activities, encounters: :friend).find(params[:id])
+    @track = @walk.track_coordinates
+    @activities = @walk.activities_in_order
+    @encounters = @walk.encounters_in_order
     # Walks recorded before the weather feature (or when Open-Meteo didn't answer): try again.
     WalkWeatherJob.perform_later(@walk) if @walk.tracked? && @walk.weather_code.nil?
   end

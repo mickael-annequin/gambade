@@ -90,6 +90,16 @@ class WalksControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ { "icon" => "🎾", "times" => "18h10–18h22", "coordinates" => [ 1.5016, 48.4209 ] } ], markers
   end
 
+  test "reads the friends of the dogs met in one query, not one per encounter" do
+    walk = walks(:evening)
+    3.times { |i| walk.encounters.create!(met_at: walk.started_at + (30 + i).minutes, friend: friends(:sid)) }
+    friend_queries = 0
+    count = ->(*, payload) { friend_queries += 1 if payload[:sql].include?('FROM "friends"') }
+    ActiveSupport::Notifications.subscribed(count, "sql.active_record") { get walk_path(walk) }
+    assert_response :success
+    assert_equal 1, friend_queries
+  end
+
   test "lists the dogs met, with a link to add details" do
     get walk_path(walks(:evening))
     first = css_select("a.encounter-card[href='#{edit_walk_encounter_path(walks(:evening), encounters(:first))}']").first

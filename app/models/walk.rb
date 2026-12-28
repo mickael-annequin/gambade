@@ -279,9 +279,19 @@ class Walk < ApplicationRecord
     end
   end
 
+  # Sorted in Ruby rather than with in_order, so activities and encounters preloaded by the
+  # controller (includes) are not read again from the database.
+  def activities_in_order
+    activities.sort_by(&:started_at)
+  end
+
+  def encounters_in_order
+    encounters.sort_by(&:met_at)
+  end
+
   # Map markers for the play (🎾) and swim (💦) phases, at the place where they started.
   def activity_markers
-    activities.in_order.filter_map do |activity|
+    activities_in_order.filter_map do |activity|
       next if activity.latitude.nil?
 
       { icon: activity.play? ? "🎾" : "💦",
@@ -296,7 +306,7 @@ class Walk < ApplicationRecord
   # a few meters share one marker (e.g. "1–3"), otherwise they would hide each other.
   def encounter_markers
     groups = []
-    encounters.in_order.each.with_index(1) do |encounter, number|
+    encounters_in_order.each.with_index(1) do |encounter, number|
       next if encounter.latitude.nil?
 
       point = { latitude: encounter.latitude, longitude: encounter.longitude }

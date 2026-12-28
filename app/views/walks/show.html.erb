@@ -10,127 +10,22 @@
   <h1 class="walk-title"><%= l(@walk.started_at, format: "%A %-d %B · %Hh%M").capitalize %></h1>
 </div>
 
-<div class="walk-actions">
-  <%= link_to edit_walk_path(@walk), class: "walk-action" do %>
-    <span class="walk-action-icon">✏️</span> <span class="walk-action-label">Modifier</span>
-  <% end %>
-  <% if @walk.tracked? %>
-    <%= link_to edit_walk_trim_path(@walk), class: "walk-action" do %>
-      <span class="walk-action-icon">✂️</span> <span class="walk-action-label">Couper la fin</span>
-    <% end %>
-  <% end %>
-  <%= button_to walk_path(@walk), method: :delete, class: "walk-action walk-action-danger",
-                form: { data: { turbo_confirm: "Supprimer cette balade ?" } } do %>
-    <span class="walk-action-icon">🗑️</span> <span class="walk-action-label">Supprimer</span>
-  <% end %>
-</div>
+<%= render "actions", walk: @walk %>
 
-<% track = @walk.track_coordinates %>
-<% if track.any? %>
-  <div class="walk-map"
-       data-controller="map"
-       data-map-api-key-value="<%= ENV["MAPBOX_API_KEY"] %>"
-       data-map-center-value="<%= track.first.to_json %>"
-       data-map-track-value="<%= track.to_json %>"
-       data-map-encounters-value="<%= @walk.encounter_markers.to_json %>"
-       data-map-activities-value="<%= @walk.activity_markers.to_json %>">
-  </div>
+<% if @track.any? %>
+  <%= render "map", walk: @walk, track: @track %>
 <% end %>
 
-<div class="stat-cards">
-  <div class="stat-card">
-    <div class="stat-card-number"><%= walk_duration(@walk.duration_seconds) %></div>
-    <div class="stat-card-label">durée</div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-card-number"><%= walk_km(@walk.distance_meters) %></div>
-    <div class="stat-card-label">km</div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-card-number"><%= @walk.dogs_met_count %></div>
-    <div class="stat-card-label"><%= @walk.dogs_met_count > 1 ? "chiens" : "chien" %></div>
-  </div>
-</div>
+<%= render "stats", walk: @walk %>
 
-<% [ walk_weather(@walk), walk_play_summary(@walk), walk_swim_summary(@walk) ].compact.each do |summary| %>
-  <p class="activity-summary"><%= summary %></p>
+<%= render "notes", walk: @walk %>
+
+<% if @activities.any? %>
+  <%= render "activities", walk: @walk, activities: @activities %>
 <% end %>
 
-<div class="section-header">
-  <h2 class="section-title">Notes</h2>
-  <% if @walk.moods.any? || @walk.comment.present? %>
-    <%= link_to "✏️ Modifier", edit_walk_notes_path(@walk), class: "small-action" %>
-  <% end %>
-</div>
-<% if @walk.moods.any? || @walk.comment.present? %>
-  <div class="walk-notes">
-    <% if @walk.moods.any? %>
-      <div class="walk-moods">
-        <% walk_mood_labels(@walk).each do |label| %>
-          <span class="walk-mood-tag"><%= label %></span>
-        <% end %>
-      </div>
-    <% end %>
-    <% if @walk.comment.present? %>
-      <p class="walk-comment"><%= @walk.comment %></p>
-    <% end %>
-  </div>
-<% else %>
-  <%= link_to edit_walk_notes_path(@walk), class: "encounter-card" do %>
-    <span class="item-card-icon">📝</span>
-    <span class="encounter-text">
-      <strong>Comment était <%= current_dog.name %> ?</strong>
-      <span class="encounter-details encounter-details-empty">+ Ajouter des notes</span>
-    </span>
-    <span class="encounter-chevron" aria-hidden="true">›</span>
-  <% end %>
-<% end %>
-
-<% activities = @walk.activities.in_order %>
-<% if activities.any? %>
-  <h2 class="section-title">Jeu et baignade</h2>
-  <ul class="item-list">
-    <% activities.each do |activity| %>
-      <li class="item-card">
-        <span class="item-card-icon"><%= activity.play? ? "🎾" : "💦" %></span>
-        <span class="item-card-text">
-          <strong><%= activity.play? ? "Jeu" : "Baignade" %></strong>
-          <span><%= l(activity.started_at, format: "%Hh%M") %> → <%= l(activity.ended_at, format: "%Hh%M") %>
-            · <%= walk_duration(activity.duration_seconds) %></span>
-        </span>
-        <%= button_to walk_activity_path(@walk, activity), method: :delete, class: "item-card-delete",
-                      title: "Supprimer", aria: { label: "Supprimer cette phase" },
-                      form: { data: { turbo_confirm: "Supprimer cette phase de #{activity.play? ? 'jeu' : 'baignade'} ?" } } do %>
-          🗑️
-        <% end %>
-      </li>
-    <% end %>
-  </ul>
-<% end %>
-
-<% encounters = @walk.encounters.in_order %>
-<% if encounters.any? %>
-  <h2 class="section-title">Rencontres<%= " (facultatif)" if params[:finished] %></h2>
-  <ul class="encounter-list">
-    <% encounters.each.with_index(1) do |encounter, number| %>
-      <li>
-        <%= link_to edit_walk_encounter_path(@walk, encounter), class: "encounter-card" do %>
-          <span class="encounter-number"><%= number %></span>
-          <span class="encounter-text">
-            <strong><%= l(encounter.met_at, format: "%Hh%M") %></strong>
-            <% details = encounter_details(encounter) %>
-            <span class="<%= details ? "encounter-details" : "encounter-details encounter-details-empty" %>">
-              <%= details || "+ Ajouter des détails" %>
-            </span>
-            <% if encounter.latitude.nil? %>
-              <small class="encounter-no-position">Position inconnue</small>
-            <% end %>
-          </span>
-          <span class="encounter-chevron" aria-hidden="true">›</span>
-        <% end %>
-      </li>
-    <% end %>
-  </ul>
+<% if @encounters.any? %>
+  <%= render "encounters", walk: @walk, encounters: @encounters %>
 <% end %>
 
 <% if params[:finished] %>
