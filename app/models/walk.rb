@@ -39,6 +39,9 @@ class Walk < ApplicationRecord
 
   # Then by id: two walks starting at the same minute keep the same order from one page to the next.
   scope :most_recent_first, -> { order(started_at: :desc, id: :desc) }
+  # The global map columns weigh a few KB per walk and only serve /walks/map. The stats load all the walks
+  # of a period: they skip them (measured: 24 ms instead of 56 ms for 200 walks).
+  scope :without_map_columns, -> { select(column_names - %w[map_track map_squares]) }
 
   EARTH_RADIUS_METERS = 6_371_000
 
@@ -58,6 +61,7 @@ class Walk < ApplicationRecord
         now = Time.current
         walk.track_points.insert_all!(points.map { |point| point.merge(created_at: now, updated_at: now) })
       end
+      walk.refresh_map_columns! # from the saved points, exactly like for the older walks
       # A name typed during the walk that matches a friend ("Sid") links the encounter to that friend.
       encounters.each { |encounter| walk.encounters.create!(encounter.merge(friend: dog.friends.named(encounter[:dog_name]))) }
       activities.each { |activity| walk.activities.create!(activity) }
@@ -129,10 +133,27 @@ class Walk < ApplicationRecord
   # Walks saved before preview_track existed (until walks:fill_preview_tracks has run) need their
   # points to draw their small map: loads them in a single query, only for these walks.
   def self.preload_points_without_preview(walks)
-    missing = walks.select { |walk| walk.tracked? && walk.preview_track.nil? }
-    ActiveRecord::Associations::Preloader.new(records: missing, associations: :track_points).call if missing.any?
+    preload_points(walks.select { |walk| walk.tracked? && walk.preview_track.nil? })
     walks
   end
+
+  MAP_MAX_POINTS = 150
+
+  # For the global map: the track drawn (at most 150 points) and the squares counted by PathFrequency.
+  def self.map_columns(points)
+    { map_track: simplified_track(points, max_points: MAP_MAX_POINTS), map_squares: PathFrequency.squares_of(points) }
+  end
+
+  # Same for the global map, for the walks saved before map_track existed (until walks:fill_map_tracks has run).
+  def self.preload_points_without_map(walks)
+    preload_points(walks.select { |walk| walk.map_track.nil? || walk.map_squares.nil? })
+    walks
+  end
+
+  def self.preload_points(walks)
+    ActiveRecord::Associations::Preloader.new(records: walks, associations: :track_points).call if walks.any?
+  end
+  private_class_method :preload_points
 
   # Uses the points already loaded by `includes`.
   def simplified_track(max_points: PREVIEW_MAX_POINTS)
@@ -148,6 +169,21 @@ class Walk < ApplicationRecord
   # (not even updated_at), so it can be run again safely.
   def refresh_preview_track!
     update_column(:preview_track, self.class.simplified_track(track_points.in_order.to_a))
+  end
+
+  # The track and the squares of the global map: the saved ones, or computed from the points for older walks.
+  def global_map_track
+    map_track || simplified_track(max_points: MAP_MAX_POINTS)
+  end
+
+  def global_map_squares
+    map_squares || PathFrequency.squares_of(track_points)
+  end
+
+  # Saves the track and the squares of the global map from the GPS points. Only these two columns change
+  # (not even updated_at), so it can be run again safely.
+  def refresh_map_columns!
+    update_columns(self.class.map_columns(track_points.in_order.to_a))
   end
 
   # [[longitude, latitude], ...] in time order, the format Mapbox expects.
@@ -246,6 +282,7 @@ class Walk < ApplicationRecord
         dogs_met_count: encounters.count
       )
       refresh_preview_track!
+      refresh_map_columns!
     end
   end
 

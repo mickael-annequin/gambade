@@ -130,6 +130,61 @@ class WalkTest < ActiveSupport::TestCase
     assert_equal points, walk.track_points.order(:id).pluck(:id, :latitude, :longitude, :recorded_at)
   end
 
+  test "saves the track and the squares of the global map with a GPS walk, from the saved points" do
+    points = (0...400).map do |i|
+      { latitude: 48.42 + i * 0.0000123, longitude: 1.5 + i * 0.0000071, recorded_at: Time.zone.parse("2026-10-01 08:00") + (i * 3).seconds }
+    end
+    walk = Walk.create_from_track!(dog: dogs(:rex), started_at: points.first[:recorded_at],
+                                   ended_at: points.last[:recorded_at], points: points)
+    walk.reload
+    saved_points = walk.track_points.in_order.to_a
+    assert_equal Walk.simplified_track(saved_points, max_points: Walk::MAP_MAX_POINTS), walk.map_track
+    assert_equal PathFrequency.squares_of(saved_points), walk.map_squares
+    assert_operator walk.map_track.size, :<=, Walk::MAP_MAX_POINTS + 1
+  end
+
+  test "a GPS walk without points gets an empty global map track" do
+    walk = Walk.create_from_track!(dog: dogs(:rex), started_at: 1.hour.ago, ended_at: Time.current, points: [])
+    assert_equal [ [], [] ], [ walk.reload.map_track, walk.map_squares ]
+  end
+
+  test "cutting the end recomputes the track and the squares of the global map" do
+    walk = walk_with_track(0, 1, 2, 3, 4, 5)
+    walk.refresh_map_columns!
+    before = [ walk.map_track, walk.map_squares ]
+    walk.trim_end!(walk.started_at + 2.minutes)
+    walk.reload
+    remaining = walk.track_points.in_order.to_a
+    assert_equal 3, remaining.size
+    assert_equal Walk.simplified_track(remaining, max_points: Walk::MAP_MAX_POINTS), walk.map_track
+    assert_equal PathFrequency.squares_of(remaining), walk.map_squares
+    assert_not_equal before, [ walk.map_track, walk.map_squares ] # no stale track after the cut
+  end
+
+  test "saving the global map columns changes nothing else" do
+    walk = walks(:evening)
+    before = walk.attributes.except("map_track", "map_squares")
+    points = walk.track_points.order(:id).pluck(:id, :latitude, :longitude, :recorded_at)
+    travel 1.day do
+      walk.refresh_map_columns!
+    end
+    walk.reload
+    assert_equal 2, walk.map_track.size
+    assert_equal before, walk.attributes.except("map_track", "map_squares") # updated_at included
+    assert_equal points, walk.track_points.order(:id).pluck(:id, :latitude, :longitude, :recorded_at)
+  end
+
+  test "the global map track and squares: saved, or computed from the points for walks not filled yet" do
+    walk = walks(:evening) # map_track and map_squares still empty
+    assert_nil walk.map_track
+    assert_equal walk.simplified_track(max_points: Walk::MAP_MAX_POINTS), walk.global_map_track
+    assert_equal PathFrequency.squares_of(walk.track_points), walk.global_map_squares
+
+    saved = Walk.new(tracked: true, map_track: [ [ 1.5, 48.42 ], [ 1.6, 48.43 ] ], map_squares: [ [ 1, 2 ] ])
+    assert_equal [ [ 1.5, 48.42 ], [ 1.6, 48.43 ] ], saved.global_map_track
+    assert_equal [ [ 1, 2 ] ], saved.global_map_squares
+  end
+
   test "the walk card track: saved, computed for older GPS walks, empty for walks entered by hand" do
     assert_equal [ [ 1.5, 48.42 ], [ 1.6, 48.43 ] ], Walk.new(tracked: true, preview_track: [ [ 1.5, 48.42 ], [ 1.6, 48.43 ] ]).card_track
     assert_equal walks(:evening).simplified_track, walks(:evening).card_track # preview_track still empty
