@@ -1,11 +1,5 @@
 <%= form_with model: care do |f| %>
-  <% if care.errors.any? %>
-    <ul class="alert alert-danger">
-      <% care.errors.full_messages.each do |message| %>
-        <li><%= message %></li>
-      <% end %>
-    </ul>
-  <% end %>
+  <%= render "shared/form_errors", record: care %>
 
   <fieldset class="mb-3">
     <legend class="form-label fs-6">Quel soin ?</legend>

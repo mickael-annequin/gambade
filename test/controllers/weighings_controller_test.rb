@@ -26,6 +26,7 @@ class WeighingsControllerTest < ActionDispatch::IntegrationTest
       post weighings_path, params: { weighing: { measured_on: "2026-10-04", weight_kg: "lourd" } }
     end
     assert_response :unprocessable_content
+    assert_select "ul.alert-danger li", "Le poids doit être un nombre"
   end
 
   test "lists, updates and deletes my weighings only" do

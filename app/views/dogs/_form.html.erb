@@ -1,11 +1,5 @@
 <%= form_with model: dog, url: dog_path do |f| %>
-  <% if dog.errors.any? %>
-    <ul class="alert alert-danger">
-      <% dog.errors.full_messages.each do |message| %>
-        <li><%= message %></li>
-      <% end %>
-    </ul>
-  <% end %>
+  <%= render "shared/form_errors", record: dog %>
 
   <div class="mb-3">
     <%= f.label :photo, "Photo", class: "form-label" %>

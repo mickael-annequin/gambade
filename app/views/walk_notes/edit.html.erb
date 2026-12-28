@@ -4,13 +4,7 @@
 </div>
 
 <%= form_with model: @walk, url: walk_notes_path(@walk), method: :patch do |f| %>
-  <% if @walk.errors.any? %>
-    <ul class="alert alert-danger">
-      <% @walk.errors.full_messages.each do |message| %>
-        <li><%= message %></li>
-      <% end %>
-    </ul>
-  <% end %>
+  <%= render "shared/form_errors", record: @walk %>
 
   <fieldset class="mb-3">
     <legend class="form-label fs-6">Comment était <%= current_dog.name %> ? (plusieurs choix possibles)</legend>

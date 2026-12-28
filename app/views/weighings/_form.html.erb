@@ -1,11 +1,5 @@
 <%= form_with model: weighing do |f| %>
-  <% if weighing.errors.any? %>
-    <ul class="alert alert-danger">
-      <% weighing.errors.full_messages.each do |message| %>
-        <li><%= message %></li>
-      <% end %>
-    </ul>
-  <% end %>
+  <%= render "shared/form_errors", record: weighing %>
 
   <div class="mb-3">
     <%= f.label :weight_kg, "Poids (kg)", class: "form-label" %>

@@ -30,7 +30,7 @@ class WalkNotesControllerTest < ActionDispatch::IntegrationTest
   test "refuses an unknown mood" do
     patch walk_notes_path(@walk), params: { walk: { moods: %w[grumpy] } }
     assert_response :unprocessable_content
-    assert_select "li", "Humeur n'est pas dans la liste"
+    assert_select "ul.alert-danger li", "Humeur n'est pas dans la liste"
   end
 
   test "cannot edit the notes of another account's walk" do

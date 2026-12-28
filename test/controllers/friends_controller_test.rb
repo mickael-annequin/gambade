@@ -37,6 +37,7 @@ class FriendsControllerTest < ActionDispatch::IntegrationTest
       post friends_path, params: { friend: { name: "" } }
     end
     assert_response :unprocessable_content
+    assert_select "ul.alert-danger li", /Nom/
   end
 
   test "cannot open another account's friend" do
