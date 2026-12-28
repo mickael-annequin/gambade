@@ -5,18 +5,32 @@ class PathFrequency
   CELL_LATITUDE = 0.0002  # ~22 m
   CELL_LONGITUDE = 0.0003 # ~22 m in France
 
+  # The squares a walk counts in, from its GPS points: [[row, column], ...]. Saved in walks.map_squares.
+  def self.squares_of(points)
+    points.map { |point| cell(point[:latitude], point[:longitude]) }.uniq
+          .flat_map { |square| with_neighbours(square) }.uniq
+  end
+
+  def self.cell(latitude, longitude)
+    [ (latitude.to_f / CELL_LATITUDE).floor, (longitude.to_f / CELL_LONGITUDE).floor ]
+  end
+
+  def self.with_neighbours((row, column))
+    [ -1, 0, 1 ].product([ -1, 0, 1 ]).map { |row_step, column_step| [ row + row_step, column + column_step ] }
+  end
+
+  # Uses the squares saved with each walk, or computes them from its points for older walks.
   def initialize(walks)
     @counts = Hash.new(0)
     walks.each do |walk|
-      cells = walk.track_points.map { |point| cell(point.latitude, point.longitude) }.uniq
-      cells.flat_map { |square| with_neighbours(square) }.uniq.each { |square| @counts[square] += 1 }
+      walk.global_map_squares.each { |square| @counts[square] += 1 }
     end
   end
 
   # Number of walks that went through this place ([longitude, latitude], like the map tracks).
   def passes_at(coordinates)
     longitude, latitude = coordinates
-    [ @counts[cell(latitude, longitude)], 1 ].max
+    [ @counts[self.class.cell(latitude, longitude)], 1 ].max
   end
 
   # The track cut into pieces of the same number of passes, to color each piece:
@@ -32,15 +46,5 @@ class PathFrequency
       end
     end
     pieces
-  end
-
-  private
-
-  def cell(latitude, longitude)
-    [ (latitude.to_f / CELL_LATITUDE).floor, (longitude.to_f / CELL_LONGITUDE).floor ]
-  end
-
-  def with_neighbours((row, column))
-    [ -1, 0, 1 ].product([ -1, 0, 1 ]).map { |row_step, column_step| [ row + row_step, column + column_step ] }
   end
 end

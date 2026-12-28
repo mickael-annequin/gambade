@@ -27,7 +27,8 @@ class WalksController < ApplicationController
 
   # All the tracks on one map.
   def map
-    @walks = current_dog.walks.where(tracked: true).most_recent_first.includes(:track_points)
+    # The saved map_track and map_squares are enough: the GPS points are loaded only for older walks.
+    @walks = Walk.preload_points_without_map(current_dog.walks.where(tracked: true).most_recent_first.to_a)
   end
 
   def new

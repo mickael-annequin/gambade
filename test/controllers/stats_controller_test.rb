@@ -33,4 +33,15 @@ class StatsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".walk-actions a[href='#{stats_path}']"
     assert_select ".walk-actions a[href='#{map_walks_path}']"
   end
+
+  test "the stats don't read the global map columns" do
+    queries = []
+    record = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?("FROM \"walks\"") }
+    ActiveSupport::Notifications.subscribed(record, "sql.active_record") do
+      get stats_path(period: "month")
+      assert_response :success
+    end
+    assert_not_empty queries
+    assert queries.none? { |sql| sql.include?("map_squares") || sql.include?("map_track") || sql.include?("walks\".*") }
+  end
 end

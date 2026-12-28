@@ -185,6 +185,40 @@ class WalksControllerTest < ActionDispatch::IntegrationTest
     assert_select ".walks-map-summary", /1 balade · 2,3 km au total/
   end
 
+  test "the global map is the same whether the walks are filled or not yet, and then reads no GPS point" do
+    # Fictional walks going back and forth on the same street, so that the colors change along the tracks.
+    3.times do |n|
+      points = (0...300).map do |i|
+        { latitude: 48.43 + (i % 100) * 0.00004 + n * 0.00002, longitude: 1.50 + i * 0.00002 * (n + 1),
+          recorded_at: Time.zone.parse("2026-10-0#{n + 2} 08:00") + (i * 3).seconds }
+      end
+      Walk.create_from_track!(dog: dogs(:rex), started_at: points.first[:recorded_at], ended_at: points.last[:recorded_at],
+                              points: points)
+    end
+    Walk.update_all(map_track: nil, map_squares: nil) # like the walks saved before these columns
+    get map_walks_path
+    computed = css_select(".walks-map").first["data-walks-map-walks-value"]
+    assert_operator JSON.parse(computed).flat_map { |walk| walk["pieces"].map { |piece| piece["passes"] } }.uniq.size, :>, 1
+
+    Walk.where(tracked: true).find_each(&:refresh_map_columns!)
+    point_queries = 0
+    count = ->(*, payload) { point_queries += 1 if payload[:sql].include?("track_points") }
+    ActiveSupport::Notifications.subscribed(count, "sql.active_record") { get map_walks_path }
+    assert_equal computed, css_select(".walks-map").first["data-walks-map-walks-value"] # same tracks and colors
+    assert_equal 0, point_queries
+  end
+
+  test "the global map shows a walk not filled yet next to filled ones" do
+    walk = Walk.create_from_track!(dog: dogs(:rex), started_at: Time.zone.parse("2026-10-02 08:00"),
+                                   ended_at: Time.zone.parse("2026-10-02 08:10"),
+                                   points: [ { latitude: 48.4300, longitude: 1.5000, recorded_at: Time.zone.parse("2026-10-02 08:00") },
+                                             { latitude: 48.4310, longitude: 1.5010, recorded_at: Time.zone.parse("2026-10-02 08:10") } ])
+    assert_nil walks(:evening).map_track
+    get map_walks_path
+    urls = JSON.parse(css_select(".walks-map").first["data-walks-map-walks-value"]).map { |item| item["url"] }
+    assert_equal [ walk_path(walk), walk_path(walks(:evening)) ], urls
+  end
+
   test "the global map says when there is no GPS track yet" do
     TrackPoint.delete_all
     get map_walks_path
