@@ -8,7 +8,6 @@ En ligne sur https://gambade.onrender.com (compte unique, pas d'inscription publ
 - **Suivi GPS en direct** d'une balade : chrono, distance, trajet sur une carte. L'écran reste allumé, et les points sont sauvegardés dans le téléphone pour pouvoir reprendre une balade interrompue.
 - **Rencontres** : un bouton « +1 chien » qui note le lieu, avec nom et ressenti facultatifs, et un carnet d'amis.
 - **Moments de jeu et de baignade**, humeur et notes de balade, météo automatique.
-- **Photos** placées sur le trajet grâce à leur heure de prise de vue.
 - **Historique et statistiques** par semaine et par mois, carte globale de tous les trajets.
 - **Suivi santé** du chien : vaccins, vermifuge, anti-puces, visites véto, poids.
 - Une balade peut aussi être saisie ou corrigée à la main.
@@ -20,7 +19,7 @@ Une app Android (Capacitor, dans `mobile/`) emballe le site pour suivre le GPS e
 - Ruby 3.4 · Ruby on Rails 8.1 · PostgreSQL
 - Hotwire (Turbo + Stimulus), importmap, Bootstrap 5 + SCSS (dartsass)
 - Devise (connexion), Mapbox GL JS (cartes), Chart.js (graphiques)
-- Active Storage + Cloudinary (photos), Open-Meteo (météo)
+- Active Storage + Cloudinary (photo du chien), Open-Meteo (météo)
 - Hébergement : Render (appli) + Neon (base PostgreSQL)
 - Capacitor (app Android)
 
