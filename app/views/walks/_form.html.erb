@@ -1,11 +1,5 @@
 <%= form_with model: walk do |f| %>
-  <% if walk.errors.any? %>
-    <ul class="alert alert-danger">
-      <% walk.errors.full_messages.each do |message| %>
-        <li><%= message %></li>
-      <% end %>
-    </ul>
-  <% end %>
+  <%= render "shared/form_errors", record: walk %>
 
   <div class="mb-3">
     <%= f.label :started_at, "Départ", class: "form-label" %>

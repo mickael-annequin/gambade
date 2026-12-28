@@ -25,6 +25,7 @@ class EncountersControllerTest < ActionDispatch::IntegrationTest
   test "refuses an unknown mood" do
     patch walk_encounter_path(@walk, @encounter), params: { encounter: { mood: "grumpy" } }
     assert_response :unprocessable_content
+    assert_select "ul.alert-danger li", "Ambiance n'est pas dans la liste"
   end
 
   test "deletes a dog met by mistake and updates the count" do

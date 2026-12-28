@@ -26,6 +26,7 @@ class CaresControllerTest < ActionDispatch::IntegrationTest
   test "shows the errors of a wrong care" do
     post cares_path, params: { care: { kind: "", given_on: "" } }
     assert_response :unprocessable_content
+    assert_select "ul.alert-danger li", minimum: 1
   end
 
   test "lists, updates and deletes my cares only" do

@@ -25,6 +25,7 @@ class DogsControllerTest < ActionDispatch::IntegrationTest
       post dog_path, params: { dog: { name: "" } }
     end
     assert_response :unprocessable_content
+    assert_select "ul.alert-danger li", /Nom/
   end
 
   test "does not create a second dog" do

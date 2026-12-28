@@ -1,11 +1,5 @@
 <%= form_with model: friend do |f| %>
-  <% if friend.errors.any? %>
-    <ul class="alert alert-danger">
-      <% friend.errors.full_messages.each do |message| %>
-        <li><%= message %></li>
-      <% end %>
-    </ul>
-  <% end %>
+  <%= render "shared/form_errors", record: friend %>
 
   <div class="mb-3">
     <%= f.label :name, "Nom", class: "form-label" %>
