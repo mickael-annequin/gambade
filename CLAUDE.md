@@ -94,3 +94,29 @@ gambade/
 - Je suis sur Windows avec VS Code : donner les commandes adaptées (terminal Ubuntu/WSL pour Rails).
 - Les commandes avec `sudo` (mot de passe), c'est moi qui les lance ; Claude vérifie le résultat ensuite.
 - Dans un bloc de commandes à copier-coller, ne jamais mettre de ligne après `exec bash` (elle serait perdue) : `exec bash` seul, dans son propre bloc.
+
+### Kanban
+Le Kanban est le projet GitHub privé n° 6, « Gambade » (https://github.com/users/mickael-annequin/projects/6). Ses cartes sont des brouillons (*draft items*), pas des issues. Quand je dis « lis le Kanban » :
+
+1. **Lire les cartes** (titre, contenu, `status`, `priorité`, lien de la PR et `id` de chaque carte) :
+   ```bash
+   gh project item-list 6 --owner @me --limit 100 --format json
+   ```
+2. **Ranger ce qui est fusionné** : pour chaque carte « À vérifier », regarder sa PR avec `gh pr view <lien de la PR> --json state`. Si elle est `MERGED`, passer la carte à « Fait ».
+3. **Choisir la carte** : celle que je demande, sinon la première « À faire » par priorité (Haute, puis Moyenne, puis Basse), dans l'ordre de la liste. Sauter une carte qui en attend une autre ou qui est à faire par moi.
+4. **La passer « En cours »** :
+   ```bash
+   gh project item-edit --project-id PVT_kwHOD0sGm84BxYyf --id <id de la carte> --field-id PVTSSF_lAHOD0sGm84BxYyfzhvRDqg --single-select-option-id cf8ef521
+   ```
+   Valeurs de `--single-select-option-id` : À faire `c6956436`, En cours `cf8ef521`, À vérifier `1d4780fd`, Fait `5bbd08db`.
+5. **Coder directement** : lire la carte entière et les PR liées, vérifier que le code correspond encore à ce qu'elle décrit, puis coder et ouvrir la PR sans proposer de plan. **Exception** : si la carte touche aux données existantes ou à la base de données, proposer un plan court et attendre mon accord avant de coder. Les accords pour une dépendance, une installation ou la production restent nécessaires.
+6. **Une branche et une PR par carte.** Une fois la PR ouverte, noter son lien dans la carte, puis passer la carte « À vérifier » :
+   ```bash
+   gh project item-edit --project-id PVT_kwHOD0sGm84BxYyf --id <id de la carte> --field-id PVTF_lAHOD0sGm84BxYyfzhvRDxw --text "<lien de la PR>"
+   ```
+7. **Ne jamais fusionner** : c'est moi qui décide. La carte passe à « Fait » seulement après la fusion.
+8. Si un nouveau sujet apparaît en route, le signaler au lieu de l'ajouter à la PR.
+
+Si GitHub répond qu'un identifiant n'existe pas, les colonnes ont été modifiées : les retrouver avec `gh project field-list 6 --owner @me --format json`. S'il manque un droit, je lance `gh auth refresh -h github.com -s project`.
+
+Le dépôt est public et le Kanban privé : ne recopier le contenu d'aucune carte dans le dépôt ou dans une PR, et ne mentionner aucune faille non corrigée.
