@@ -91,6 +91,65 @@ class WalkTest < ActiveSupport::TestCase
     assert_equal walk.track_distance, walk.track_progress.last[:meters]
   end
 
+  test "saves the small track of the walk cards with a GPS walk" do
+    points = (0...200).map do |i|
+      { latitude: 48.42 + i * 0.0001, longitude: 1.5, recorded_at: Time.zone.parse("2026-10-01 08:00") + (i * 5).seconds }
+    end
+    walk = Walk.create_from_track!(dog: dogs(:rex), started_at: points.first[:recorded_at],
+                                   ended_at: points.last[:recorded_at], points: points)
+    assert_equal Walk.simplified_track(points), walk.reload.preview_track
+    assert_operator walk.preview_track.size, :<=, Walk::PREVIEW_MAX_POINTS + 1
+    assert_equal walk.simplified_track.map { |lng, lat| [ lng.round(5), lat.round(5) ] },
+                 walk.preview_track.map { |lng, lat| [ lng.round(5), lat.round(5) ] }
+  end
+
+  test "a GPS walk without points gets an empty small track" do
+    walk = Walk.create_from_track!(dog: dogs(:rex), started_at: 1.hour.ago, ended_at: Time.current, points: [])
+    assert_equal [], walk.reload.preview_track
+  end
+
+  test "cutting the end recomputes the small track of the walk cards" do
+    walk = walk_with_track(0, 1, 2, 3, 4, 5)
+    walk.refresh_preview_track!
+    walk.trim_end!(walk.started_at + 2.minutes)
+    walk.reload
+    assert_equal Walk.simplified_track(walk.track_points.to_a), walk.preview_track
+    assert_equal 3, walk.preview_track.size
+  end
+
+  test "saving the small track changes nothing else" do
+    walk = walks(:evening)
+    before = walk.attributes.except("preview_track")
+    points = walk.track_points.order(:id).pluck(:id, :latitude, :longitude, :recorded_at)
+    travel 1.day do
+      walk.refresh_preview_track!
+    end
+    walk.reload
+    assert_equal 2, walk.preview_track.size
+    assert_equal before, walk.attributes.except("preview_track") # updated_at included
+    assert_equal points, walk.track_points.order(:id).pluck(:id, :latitude, :longitude, :recorded_at)
+  end
+
+  test "the walk card track: saved, computed for older GPS walks, empty for walks entered by hand" do
+    assert_equal [ [ 1.5, 48.42 ], [ 1.6, 48.43 ] ], Walk.new(tracked: true, preview_track: [ [ 1.5, 48.42 ], [ 1.6, 48.43 ] ]).card_track
+    assert_equal walks(:evening).simplified_track, walks(:evening).card_track # preview_track still empty
+    assert_equal [], walks(:morning).card_track
+  end
+
+  test "loads the GPS points in one query, only for the GPS walks without a small track" do
+    saved = walk_with_track(0, 1)
+    saved.refresh_preview_track!
+    walks = Walk.where(id: [ walks(:evening).id, walks(:morning).id, saved.id ]).to_a
+    queries = []
+    callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?("track_points") }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { Walk.preload_points_without_preview(walks) }
+    assert_equal 1, queries.size
+    by_id = walks.index_by(&:id)
+    assert by_id[walks(:evening).id].association(:track_points).loaded?
+    assert_not by_id[walks(:morning).id].association(:track_points).loaded?
+    assert_not by_id[saved.id].association(:track_points).loaded?
+  end
+
   # A walk going north of the start: 0.001° of latitude ≈ 111 m.
   def walk_with_track(*thousandths_north)
     walk = dogs(:rex).walks.create!(started_at: Time.zone.parse("2026-10-01 18:00"), duration_seconds: 3600, tracked: true)

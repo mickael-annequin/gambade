@@ -37,7 +37,8 @@ class Walk < ApplicationRecord
     [ 95, 96, 99 ] => "⛈️ Orage"
   }.freeze
 
-  scope :most_recent_first, -> { order(started_at: :desc) }
+  # Then by id: two walks starting at the same minute keep the same order from one page to the next.
+  scope :most_recent_first, -> { order(started_at: :desc, id: :desc) }
 
   EARTH_RADIUS_METERS = 6_371_000
 
@@ -50,7 +51,8 @@ class Walk < ApplicationRecord
         duration_seconds: [ (ended_at - started_at).round, 1 ].max,
         distance_meters: distance_along(points).round,
         dogs_met_count: encounters.size,
-        tracked: true
+        tracked: true,
+        preview_track: simplified_track(points)
       )
       if points.any?
         now = Time.current
@@ -112,14 +114,40 @@ class Walk < ApplicationRecord
     2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(a))
   end
 
+  PREVIEW_MAX_POINTS = 80
+
   # The track with at most max_points points (one in every n, plus the last one): same shape,
-  # short enough to fit in the address of a map image. Uses the points already loaded by `includes`.
-  def simplified_track(max_points: 80)
-    positions = self.class.smoothed_positions(track_points.sort_by(&:recorded_at))
+  # short enough to fit in the address of a map image. [[longitude, latitude], ...]
+  def self.simplified_track(points, max_points: PREVIEW_MAX_POINTS)
+    positions = smoothed_positions(points.sort_by { |point| point[:recorded_at].to_time })
     step = (positions.size / max_points.to_f).ceil.clamp(1..)
     kept = positions.each_slice(step).map(&:first)
     kept << positions.last if positions.any? && kept.last != positions.last
     kept.map { |position| [ position[:longitude], position[:latitude] ] }
+  end
+
+  # Walks saved before preview_track existed (until walks:fill_preview_tracks has run) need their
+  # points to draw their small map: loads them in a single query, only for these walks.
+  def self.preload_points_without_preview(walks)
+    missing = walks.select { |walk| walk.tracked? && walk.preview_track.nil? }
+    ActiveRecord::Associations::Preloader.new(records: missing, associations: :track_points).call if missing.any?
+    walks
+  end
+
+  # Uses the points already loaded by `includes`.
+  def simplified_track(max_points: PREVIEW_MAX_POINTS)
+    self.class.simplified_track(track_points, max_points: max_points)
+  end
+
+  # The small track of the walk cards: the saved one, or computed from the points for older walks.
+  def card_track
+    preview_track || (tracked? ? simplified_track : [])
+  end
+
+  # Saves the small track of the walk cards from the GPS points. Only this column changes
+  # (not even updated_at), so it can be run again safely.
+  def refresh_preview_track!
+    update_column(:preview_track, self.class.simplified_track(track_points.in_order.to_a))
   end
 
   # [[longitude, latitude], ...] in time order, the format Mapbox expects.
@@ -217,6 +245,7 @@ class Walk < ApplicationRecord
         distance_meters: track_distance,
         dogs_met_count: encounters.count
       )
+      refresh_preview_track!
     end
   end
 

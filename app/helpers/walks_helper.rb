@@ -2,7 +2,7 @@ module WalksHelper
   # Small picture of the walk's track (Mapbox Static Images API), or nil without a GPS track.
   # A picture is much lighter than an interactive map when the list shows many walks.
   def walk_map_image_url(walk, size: 120)
-    track = walk.simplified_track
+    track = walk.card_track
     return if track.size < 2
 
     path = "path-4+E08E45(#{ERB::Util.url_encode(Polyline.encode(track))})"
