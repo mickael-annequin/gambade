@@ -1,5 +1,6 @@
 <%# One walk in a list: small map (or 🐾 for a walk entered by hand), day, time and stats. %>
-<%= link_to walk_path(walk), class: "walk-card" do %>
+<%# _top: opens the whole walk page, even from a "Voir plus" frame of the walks list. %>
+<%= link_to walk_path(walk), class: "walk-card", data: { turbo_frame: "_top" } do %>
   <% image_url = walk_map_image_url(walk) %>
   <% if image_url %>
     <%= image_tag image_url, class: "walk-card-map", width: 88, height: 88, loading: "lazy", alt: "Trajet de la balade" %>
