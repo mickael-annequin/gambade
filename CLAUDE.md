@@ -44,7 +44,7 @@ Elle garde aussi un historique et des statistiques des balades.
 | App mobile (V2) | Capacitor + Android Studio | GPS en arrière-plan en JS |
 | Hébergement | Render (appli) + Neon (base PostgreSQL), offres gratuites | Heroku n'a plus d'offre gratuite |
 
-Environnement de dev : Windows + VS Code (extension WSL), avec **WSL2 Ubuntu 24.04** (utilisateur `mika`). Installé : Ruby 3.4.11 (rbenv), Rails 8.1.4, PostgreSQL 16, Node 24 LTS (nvm). Projet dans `~/code/mickael-annequin/gambade`. Les commandes Rails se lancent dans le terminal Ubuntu.
+Environnement de dev : Windows + VS Code (extension WSL), avec **WSL2 « Ubuntu » (Ubuntu 26.04)** (utilisateur `mika`). Installé : Ruby 3.4.13 (rbenv), Rails 8.1.4.1, PostgreSQL 18, Node 20.17 (nvm), foreman (pour `bin/dev`). libvips n'est pas installé : l'appli démarre sans (les photos sont traitées par Cloudinary). Projet dans `~/code/mickael-annequin/gambade`. Les commandes Rails se lancent dans le terminal Ubuntu.
 
 ## Structure des dossiers (Rails standard)
 ```
