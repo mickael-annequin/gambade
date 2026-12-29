@@ -16,7 +16,7 @@ const LEFT_START_METERS = 300 // farther than this from the start: the walk has 
 const BACK_TO_START_METERS = 50 // closer than this after having left: "back to start?" question
 const MIN_WALK_METERS_BEFORE_BACK = 1000
 const EARTH_RADIUS_METERS = 6371000
-const SMOOTHING_SECONDS = 20 // same as Walk::SMOOTHING_SECONDS on the server
+const SMOOTHING_SECONDS = 20 // same as GpsTrack::SMOOTHING_SECONDS on the server
 
 const ACTIVITIES = {
   play: { icon: "🎾", label: "🎾 JEU", name: "jeu" },
@@ -493,7 +493,7 @@ function distanceBetween(from, to) {
 }
 
 // 192 -> "03:12"
-// Same measure as Walk.distance_along on the server, so the counter shows what will be saved:
+// Same measure as GpsTrack.distance_along on the server, so the counter shows what will be saved:
 // the path goes through the average position of each 20-second slice, not through the GPS zigzag.
 function smoothedDistance(points) {
   const slices = []

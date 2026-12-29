@@ -25,7 +25,7 @@ class WalksTasksTest < ActiveSupport::TestCase
 
     assert_match "Tracés enregistrés.", run_fill_preview_tracks
     walk.reload
-    assert_equal Walk.simplified_track(walk.track_points.to_a), walk.preview_track
+    assert_equal GpsTrack.simplified_track(walk.track_points.to_a), walk.preview_track
     assert_equal before, walk.attributes.except("preview_track") # distance, updated_at… unchanged
     assert_equal points, walk.track_points.order(:id).pluck(:id, :latitude, :longitude, :recorded_at)
     assert_nil walks(:morning).reload.preview_track # walks entered by hand have no track

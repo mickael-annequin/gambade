@@ -45,8 +45,6 @@ class Walk < ApplicationRecord
   # of a period: they skip them (measured: 24 ms instead of 56 ms for 200 walks).
   scope :without_map_columns, -> { select(column_names - %w[map_track map_squares]) }
 
-  EARTH_RADIUS_METERS = 6_371_000
-
   # Saves a walk recorded live on the phone, with its GPS points, dogs met and play/swim phases, in one go.
   def self.create_from_track!(dog:, started_at:, ended_at:, points:, encounters: [], activities: [], client_id: nil)
     transaction do
@@ -54,10 +52,10 @@ class Walk < ApplicationRecord
         client_id: client_id,
         started_at: started_at,
         duration_seconds: [ (ended_at - started_at).round, 1 ].max,
-        distance_meters: distance_along(points).round,
+        distance_meters: GpsTrack.distance_along(points).round,
         dogs_met_count: encounters.size,
         tracked: true,
-        preview_track: simplified_track(points)
+        preview_track: GpsTrack.simplified_track(points)
       )
       if points.any?
         now = Time.current
@@ -71,67 +69,6 @@ class Walk < ApplicationRecord
     end
   end
 
-  SMOOTHING_SECONDS = 20
-
-  # Total length of the path, in meters. Each GPS position is a few meters off, left or right:
-  # going through every point zigzags and added ~15 % on a real walk. So the points are grouped
-  # by slices of 20 seconds, and the path goes through the average position of each slice.
-  def self.distance_along(points)
-    time_slices(points).map { |slice| average_position(slice) }
-                       .each_cons(2).sum { |from, to| distance_between(from, to) }
-  end
-
-  # Points (in time order, with recorded_at) → groups of the points recorded within 20 seconds.
-  def self.time_slices(points)
-    slices = []
-    points.each do |point|
-      new_slice = slices.empty? || point[:recorded_at].to_time - slices.last.first[:recorded_at].to_time >= SMOOTHING_SECONDS
-      slices << [] if new_slice
-      slices.last << point
-    end
-    slices
-  end
-
-  DISPLAY_SMOOTHING_SECONDS = 10
-
-  # For the maps: each point replaced by the average of the points recorded 10 seconds before and after it.
-  # The line follows the path instead of the GPS zigzag, and keeps its curves (all the points stay).
-  def self.smoothed_positions(points)
-    times = points.map { |point| point[:recorded_at].to_time }
-    first = last = 0
-    points.each_index.map do |index|
-      first += 1 while times[index] - times[first] > DISPLAY_SMOOTHING_SECONDS
-      last += 1 while last + 1 < points.size && times[last + 1] - times[index] <= DISPLAY_SMOOTHING_SECONDS
-      average_position(points[first..last])
-    end
-  end
-
-  def self.average_position(points)
-    { latitude: points.sum { |point| point[:latitude].to_f } / points.size,
-      longitude: points.sum { |point| point[:longitude].to_f } / points.size }
-  end
-
-  # Distance "as the crow flies" between two GPS points (haversine formula).
-  def self.distance_between(from, to)
-    lat1, lat2 = from[:latitude].to_f * Math::PI / 180, to[:latitude].to_f * Math::PI / 180
-    delta_lat = lat2 - lat1
-    delta_lng = (to[:longitude].to_f - from[:longitude].to_f) * Math::PI / 180
-    a = Math.sin(delta_lat / 2)**2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(delta_lng / 2)**2
-    2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(a))
-  end
-
-  PREVIEW_MAX_POINTS = 80
-
-  # The track with at most max_points points (one in every n, plus the last one): same shape,
-  # short enough to fit in the address of a map image. [[longitude, latitude], ...]
-  def self.simplified_track(points, max_points: PREVIEW_MAX_POINTS)
-    positions = smoothed_positions(points.sort_by { |point| point[:recorded_at].to_time })
-    step = (positions.size / max_points.to_f).ceil.clamp(1..)
-    kept = positions.each_slice(step).map(&:first)
-    kept << positions.last if positions.any? && kept.last != positions.last
-    kept.map { |position| [ position[:longitude], position[:latitude] ] }
-  end
-
   # Walks saved before preview_track existed (until walks:fill_preview_tracks has run) need their
   # points to draw their small map: loads them in a single query, only for these walks.
   def self.preload_points_without_preview(walks)
@@ -139,11 +76,9 @@ class Walk < ApplicationRecord
     walks
   end
 
-  MAP_MAX_POINTS = 150
-
   # For the global map: the track drawn (at most 150 points) and the squares counted by PathFrequency.
   def self.map_columns(points)
-    { map_track: simplified_track(points, max_points: MAP_MAX_POINTS), map_squares: PathFrequency.squares_of(points) }
+    { map_track: GpsTrack.simplified_track(points, max_points: GpsTrack::MAP_MAX_POINTS), map_squares: PathFrequency.squares_of(points) }
   end
 
   # Same for the global map, for the walks saved before map_track existed (until walks:fill_map_tracks has run).
@@ -158,8 +93,8 @@ class Walk < ApplicationRecord
   private_class_method :preload_points
 
   # Uses the points already loaded by `includes`.
-  def simplified_track(max_points: PREVIEW_MAX_POINTS)
-    self.class.simplified_track(track_points, max_points: max_points)
+  def simplified_track(max_points: GpsTrack::PREVIEW_MAX_POINTS)
+    GpsTrack.simplified_track(track_points, max_points: max_points)
   end
 
   # The small track of the walk cards: the saved one, or computed from the points for older walks.
@@ -170,12 +105,12 @@ class Walk < ApplicationRecord
   # Saves the small track of the walk cards from the GPS points. Only this column changes
   # (not even updated_at), so it can be run again safely.
   def refresh_preview_track!
-    update_column(:preview_track, self.class.simplified_track(track_points.in_order.to_a))
+    update_column(:preview_track, GpsTrack.simplified_track(track_points.in_order.to_a))
   end
 
   # The track and the squares of the global map: the saved ones, or computed from the points for older walks.
   def global_map_track
-    map_track || simplified_track(max_points: MAP_MAX_POINTS)
+    map_track || simplified_track(max_points: GpsTrack::MAP_MAX_POINTS)
   end
 
   def global_map_squares
@@ -205,60 +140,22 @@ class Walk < ApplicationRecord
 
   # [[longitude, latitude], ...] in time order, the format Mapbox expects.
   def track_coordinates
-    self.class.smoothed_positions(track_points.in_order.to_a).map { |position| [ position[:longitude], position[:latitude] ] }
+    GpsTrack.smoothed_positions(track_points.in_order.to_a).map { |position| [ position[:longitude], position[:latitude] ] }
   end
 
-  # Each GPS point with its time and the distance walked so far, for the "cut the end" slider.
-  # Measured like distance_along: what the walk will measure if it is cut at this point.
+  # For the "cut the end" slider: see GpsTrack.
   def track_progress
-    meters_before = 0 # along the average positions of the previous slices
-    previous_average = nil
-    self.class.time_slices(track_points.in_order.to_a).flat_map do |slice|
-      progress = slice.each_index.map do |index|
-        meters = 0
-        if previous_average
-          meters = meters_before + self.class.distance_between(previous_average, self.class.average_position(slice.first(index + 1)))
-        end
-        point = slice[index]
-        { at: point.recorded_at.iso8601, time: point.recorded_at.strftime("%Hh%M"),
-          meters: meters.round, coordinates: [ point.longitude.to_f, point.latitude.to_f ] }
-      end
-      average = self.class.average_position(slice)
-      meters_before += self.class.distance_between(previous_average, average) if previous_average
-      previous_average = average
-      progress
-    end
+    GpsTrack.track_progress(track_points.in_order.to_a)
   end
 
-  # Walks are usually loops: the real end is probably where the track came back near the start.
-  LEFT_START_METERS = 300 # farther than this, the walk had really left
-  ARRIVAL_ZONE_METERS = 200
-  BACK_TO_START_METERS = 50
-
-  # For the "cut the end" slider: the indexes (in track_progress) of the last return near the start,
-  # from the point entering the zone to the last one before leaving it again, and the probable end:
-  # the first point really back at the start. nil when the walk never came back.
   def arrival_zone
-    points = track_points.in_order.to_a
-    from_start = points.map { |point| self.class.distance_between(points.first, point) }
-    left_at = from_start.index { |meters| meters > LEFT_START_METERS }
-    return if left_at.nil?
-
-    entered_at = (left_at...points.size).select { |i| from_start[i] < ARRIVAL_ZONE_METERS }
-                                       .select { |i| from_start[i - 1] >= ARRIVAL_ZONE_METERS }.last
-    return if entered_at.nil?
-
-    left_again_at = (entered_at...points.size).find { |i| from_start[i] >= ARRIVAL_ZONE_METERS }
-    last = left_again_at ? left_again_at - 1 : points.size - 1
-    suggested = (entered_at..last).find { |i| from_start[i] < BACK_TO_START_METERS } ||
-                (entered_at..last).min_by { |i| from_start[i] }
-    { from: entered_at, to: last, suggested: suggested }
+    GpsTrack.arrival_zone(track_points.in_order.to_a)
   end
 
   # Length of the saved GPS track in meters, measured the current way.
   def track_distance
     points = track_points.in_order.map { |point| point.slice(:latitude, :longitude, :recorded_at).symbolize_keys }
-    self.class.distance_along(points).round
+    GpsTrack.distance_along(points).round
   end
 
   # Removes everything recorded after ended_at (e.g. the drive home when "Terminer" was forgotten),
@@ -310,7 +207,7 @@ class Walk < ApplicationRecord
       next if encounter.latitude.nil?
 
       point = { latitude: encounter.latitude, longitude: encounter.longitude }
-      group = groups.find { |g| self.class.distance_between(g[:point], point) < ENCOUNTER_GROUP_METERS }
+      group = groups.find { |g| GpsTrack.distance_between(g[:point], point) < ENCOUNTER_GROUP_METERS }
       group ||= (groups << { point: point, numbers: [], times: [] }).last
       group[:numbers] << number
       group[:times] << encounter.met_at.strftime("%Hh%M")
